@@ -21,7 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "serialHarish.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -51,12 +51,15 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART3_UART_Init(void);
 /* USER CODE BEGIN PFP */
-
+void UART_Transmit_Callback(uint8_t *data, uint16_t len);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
+uint8_t UART_RX_BUFFER[256];
+SerialPort_t Serial;
+uint8_t uart_rx_byte;
 /* USER CODE END 0 */
 
 /**
@@ -67,7 +70,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
+  uint32_t prevSerialSendTime = 0;
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -90,7 +93,8 @@ int main(void)
   MX_GPIO_Init();
   MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
-
+  Serial_Init(&Serial, UART_RX_BUFFER, sizeof(UART_RX_BUFFER), UART_Transmit_Callback);
+  HAL_UART_Receive_IT(&huart3, &uart_rx_byte, 1);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -98,10 +102,19 @@ int main(void)
   while (1)
   {
     HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_2);
-    HAL_Delay(1000);
+    // HAL_Delay(1000);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+
+    if (HAL_GetTick() - prevSerialSendTime > 80)
+    {
+    HAL_GPIO_TogglePin(GPIOB, GPIO_PIN_2);
+
+      Serial_PrintStr(&Serial, "hi");
+      Serial_Println(&Serial);
+      prevSerialSendTime = HAL_GetTick();
+    }
   }
   /* USER CODE END 3 */
 }
@@ -211,6 +224,18 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+void UART_Transmit_Callback(uint8_t *data, uint16_t len)
+{
+  HAL_UART_Transmit(&huart3, data, len, 100);
+}
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+  if (huart->Instance == USART3) {
+    Serial_Push(&Serial, uart_rx_byte);
+    HAL_UART_Receive_IT(&huart3, &uart_rx_byte, 1);
+  }
+}
 
 /* USER CODE END 4 */
 
